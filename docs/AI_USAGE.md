@@ -89,3 +89,32 @@ From there, I wrote a sync-indexes.js script to create and print indexes against
     1. There is no deterministic test for the retry fix, since the race doesn't reliably reproduce. It is covered mainly by regression checks against the existing suite.
     2. The severity race test is probabilistic and timing-dependent.
     3. Frontend tests are still not in place.
+
+## Task 5: React frontend
+- What I asked Code0: I asked Code0 to build the full React frontend: login/signup, dashboard, services, a filtered incidents list, incident detail, and a post-mortem editor. I set strict guardrails: don't touch server/, api.js, or the auth context files, add no new dependencies, and don't open .env.
+
+- What Code0 produced: A plan, all the pages, components and hooks, and a clean lint and build. It also ran a PR Reviewer pass (the first attempt stalled trying to run shell commands, so a second run used read-only tools). The reviewer caught three minor UI issues, which were fixed before I wrapped up:
+    1. The post-mortem "Saved" indicator could appear over text I was still typing.
+    2. Rapidly switching filters could flash stale rows without a "Loading..." state.
+    3. A few buttons lacked loading labels.
+
+- What I verified myself:
+    1. Ran npm run lint and npm run build directly.
+    2. Walked through the full flow in the browser:
+        - Signup, creating a service, and sending an alert with the Copy curl snippet in Git Bash (first created: true, then the duplicate returned created: false with alertCount: 2).
+        - Filtering incidents, acknowledging, resolving, and saving a post-mortem, then confirming it persisted after a reload.
+        - Cross-checking the dashboard metrics (1.9, 7.4 and 50%) against my test data.
+        - Logout and the auth guard, and the wrong-password error.
+        - Rotating a token (the old URL returned 401 INVALID_TOKEN), and deleting a service.
+
+- What I changed myself: Nothing in Code0's generated code was modified by me in this task. (For context, I had already written api.js and the auth context on my own earlier.)
+
+- Final outcome: Committed as b2fbf11, merged into main, and pushed.
+
+- Known limitations:
+    1. Copy curl uses Bash quoting (works in Git Bash, macOS and Linux, not in PowerShell or cmd).
+    2. The ingest URL is relative to the frontend origin, so it relies on the dev proxy.
+    3. Auto-generated post-mortem summaries show timestamps as UTC ISO strings.
+    4. No automated frontend tests yet.
+    5. No service edit form yet.
+    6. Ingest tokens are displayed in plain text in the UI.
