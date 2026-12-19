@@ -97,3 +97,22 @@ test('a bad body gives 400 and stores nothing', async () => {
   expect(await Incident.countDocuments()).toBe(0);
   expect(await Alert.countDocuments()).toBe(0);
 });
+
+test('parallel alerts never leave a lower severity than the highest one', async () => {
+  // A race shows up only some of the time, so repeat it with a new incident each round
+  for (let round = 0; round < 5; round += 1) {
+    const title = `Race ${round}`;
+    const first = await sendAlert(service.ingestToken, { title, severity: 'medium' }).expect(201);
+
+    await Promise.all([
+      sendAlert(service.ingestToken, { title, severity: 'high' }),
+      sendAlert(service.ingestToken, { title, severity: 'critical' }),
+      sendAlert(service.ingestToken, { title, severity: 'high' }),
+      sendAlert(service.ingestToken, { title, severity: 'critical' }),
+    ]);
+
+    const incident = await Incident.findById(first.body.incidentId);
+    expect(incident.severity).toBe('critical');
+    expect(incident.alertCount).toBe(5);
+  }
+});

@@ -12,10 +12,16 @@ async function bumpOpenIncident(service, fingerprint, data, now) {
     { $inc: { alertCount: 1 }, $set: { lastSeenAt: now } },
     { returnDocument: 'after' }
   );
-  // Raise the severity if the new alert is worse
-  if (incident && SEVERITY_RANK[data.severity] > SEVERITY_RANK[incident.severity]) {
-    incident.severity = data.severity;
-    await incident.save();
+  // Raise the severity only if the stored one is lower. This is one atomic update,
+  // so two alerts at the same time cannot overwrite a higher severity.
+  if (incident) {
+    const lower = Object.keys(SEVERITY_RANK).filter((s) => SEVERITY_RANK[s] < SEVERITY_RANK[data.severity]);
+    if (lower.length > 0) {
+      await Incident.updateOne(
+        { _id: incident._id, severity: { $in: lower } },
+        { $set: { severity: data.severity } }
+      );
+    }
   }
   return incident;
 }
