@@ -38,3 +38,26 @@ From there, I wrote a sync-indexes.js script to create and print indexes against
 - Final outcome: Committed as 3c35ccc, merged into main, and pushed.
 
 - Known limitations: Deletion isn't wrapped in a transaction yet (if it fails midway, it'll need a retry), and manual cascade testing is still pending until the ingest flow is built. ingestToken is also returned in plain text in responses since it's only visible to the owner.
+
+## Task 3: Incident reads, post-mortem editing and dashboard summary
+- What I asked Code0: I asked Code0 to build the incident read endpoints (list with filters and pagination, get a single incident, and alerts), post-mortem editing (PUT), and the dashboard summary endpoint (/api/dashboard/summary). I told it to follow the existing patterns, leave the existing acknowledge/resolve code untouched, and not open .env.
+
+- Issue caught in Code0's plan: My prompt got cut off at the end when I pasted it. Code0 flagged that the request ended mid-sentence at "Keep the code simple, with". Before approving, I sent a follow-up clarifying both constraints (keep the code simple with short comments, and do not open .env). Code0 resubmitted the updated plan with those included, and then I approved it.
+
+- What Code0 produced: A 3-task plan across 5 files, along with a temporary in-memory MongoDB script that passed 35 checks. It also called out two things it didn't cover: concurrent requests weren't tested, and reviewer agents weren't run on this change.
+
+- What I verified myself:
+    1. Checked git status and git diff to confirm only the 5 expected files changed.
+    2. Read through all five files line by line, confirming the existing acknowledge/resolve logic wasn't modified.
+    3. Tested everything in Postman:
+        - Dashboard metrics: Checked the dashboard numbers against values worked out from my test data (MTTA 13.7, MTTR 14.9, noise reduction 40%).
+        - List and detail: Verified sorting, filtering, invalid query params (400), the populated service on get, and the alerts listing.
+        - Access and edge cases: Cross-user detail, alerts and PUT all returned 404; a partial post-mortem edit worked (Zod stripped ingestToken while summary and impact were preserved); re-saving as final didn't duplicate the timeline entry; and PUT on an unresolved incident returned 409.
+
+- Final outcome: Committed as ce54254, merged into main, and pushed.
+
+- Known limitations:
+    1. If a post-mortem edit and a resolve happen at the exact same moment, the draft can overwrite the edit.
+    2. summary, impact, and rootCause don't have length limits yet.
+    3. MTTA excludes incidents that went straight from triggered to resolved.
+    4. Concurrent request testing is still pending.
