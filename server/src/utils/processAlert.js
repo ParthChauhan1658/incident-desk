@@ -1,5 +1,6 @@
 const Incident = require('../models/Incident');
 const Alert = require('../models/Alert');
+const ApiError = require('./ApiError');
 const makeFingerprint = require('./fingerprint');
 
 const SEVERITY_RANK = { low: 1, medium: 2, high: 3, critical: 4 };
@@ -31,10 +32,14 @@ async function processAlert(service, data) {
   const fingerprint = makeFingerprint(service._id, data.source, data.title);
   const now = new Date();
 
-  let incident = await bumpOpenIncident(service, fingerprint, data, now);
+  let incident = null;
   let isNew = false;
 
-  if (!incident) {
+  // Up to 3 attempts: between our steps another request can open or resolve the incident
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    incident = await bumpOpenIncident(service, fingerprint, data, now);
+    if (incident) break;
+
     try {
       incident = await Incident.create({
         user: service.user,
@@ -47,11 +52,15 @@ async function processAlert(service, data) {
         timeline: [{ type: 'triggered', message: 'Incident opened by first alert', by: 'system', at: now }],
       });
       isNew = true;
+      break;
     } catch (err) {
-      // Another request opened the same incident at the same moment
+      // 11000 means another request opened the same incident first, so try again
       if (err.code !== 11000) throw err;
-      incident = await bumpOpenIncident(service, fingerprint, data, now);
     }
+  }
+
+  if (!incident) {
+    throw new ApiError(503, 'TEMPORARILY_UNAVAILABLE', 'Could not record the alert, please retry');
   }
 
   // The raw alert is always stored
