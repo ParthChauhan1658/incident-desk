@@ -61,3 +61,31 @@ From there, I wrote a sync-indexes.js script to create and print indexes against
     2. summary, impact, and rootCause don't have length limits yet.
     3. MTTA excludes incidents that went straight from triggered to resolved.
     4. Concurrent request testing is still pending.
+
+## Task 4: Automated tests
+- What I asked Code0: I asked Code0 to add automated backend tests using Jest, Supertest, and mongodb-memory-server across 6 suites (auth, services, ingest/dedup, rate limit, incidents, and dashboard). I set strict constraints: don't open .env, don't import server.js, don't modify anything under server/src, and if a test fails due to a source bug, report it instead of silently fixing it.
+
+- Which agent wrote the tests: Code0 noted that it wrote the tests directly rather than using the Test Writer agent, and that no reviewer agents ran on this change.
+
+- What Code0 produced: 6 suites with 31 tests, all passing in roughly 17 seconds, with no test exposing a source bug. It included a test-only workaround in helpers.js: passing runtimeAdapters: { os: require('os') }, because Jest struggled with a MongoDB driver module.
+
+- Potential bugs Code0 flagged: While reading processAlert.js, Code0 pointed out two race conditions that the initial suite didn't reproduce:
+    1. Concurrent high and critical alerts could overwrite critical.
+    2. If an incident got resolved mid-retry during deduplication, the request could return a 500.
+
+- What I verified myself:
+    1. Ran git diff --stat main to confirm only server/package.json and server/tests/ changed.
+    2. Read through helpers.js and ingest.test.js.
+    3. Ran npm test myself to confirm all 31 initial tests passed.
+
+- What I changed myself:
+    1. Fix for the first bug: Replaced the read-then-save flow with an atomic conditional update (filtering on severity: { $in: lower }), and added a test running 5 rounds of 4 parallel alerts to verify critical sticks.
+    2. Fix for the second bug: Expanded the single retry into a 3-attempt loop, returning 503 if it still fails.
+    3. All 32 tests now pass.
+
+- Final outcome: Landed across commits 6968594 (tests merged), 03517dd (severity fix and test), and 0c7ebf0 (retry fix).
+
+- Known limitations:
+    1. There is no deterministic test for the retry fix, since the race doesn't reliably reproduce. It is covered mainly by regression checks against the existing suite.
+    2. The severity race test is probabilistic and timing-dependent.
+    3. Frontend tests are still not in place.
