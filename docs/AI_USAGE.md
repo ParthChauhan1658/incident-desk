@@ -106,6 +106,7 @@ From there, I wrote a sync-indexes.js script to create and print indexes against
         - Cross-checking the dashboard metrics (1.9, 7.4 and 50%) against my test data.
         - Logout and the auth guard, and the wrong-password error.
         - Rotating a token (the old URL returned 401 INVALID_TOKEN), and deleting a service.
+    3. Read useApi.js, useAction.js and ProtectedRoute.jsx and can explain how they work: the counter that ignores stale responses, why loading is derived from the path while busy tracks a single button, and why the auth loading check comes before the redirect.
 
 - What I changed myself: Nothing in Code0's generated code was modified by me in this task. (For context, I had already written api.js and the auth context on my own earlier.)
 
